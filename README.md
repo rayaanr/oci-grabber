@@ -43,13 +43,4 @@ WantedBy=multi-user.target
 
 ## Options
 
-| Env var | Default |
-|---|---|
-| `SHAPES` | `VM.Standard.A1.Flex,VM.Standard.E2.1.Micro` |
-| `OCPUS` / `MEMORY_GB` | `1` / `6` (free max: 4 / 24) |
-| `INTERVAL_SEC` | `60` (90 avoids most rate limits) |
-| `INSTANCE_NAME` | `free-vps` |
-| `SSH_PUBLIC_KEY` / `SSH_KEY_FILE` | `~/.ssh/id_ed25519.pub` |
-| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | Ping on success |
-
-Overrides: `UBUNTU_VERSION`, `IMAGE_ID`, `SUBNET_ID`, `COMPARTMENT_ID`, `AVAILABILITY_DOMAIN`, `OCI_CONFIG_FILE`, `OCI_PROFILE`.
+All options are listed in [`.env.example`](.env.example).
