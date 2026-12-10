@@ -1,47 +1,53 @@
 # oci-grabber
 
-A small Go binary that keeps trying to launch an Oracle Cloud **Always Free** instance until capacity frees up. Then it prints the public IP and exits. It uses about 10–20 MB of RAM and almost no CPU while it waits.
+Keeps trying to launch an Oracle Cloud **Always Free** instance until capacity frees up, then prints the IP and exits. Tiny Go binary, ~15 MB RAM.
 
-By default, it alternates between **VM.Standard.A1.Flex** (1 OCPU / 6 GB) and **VM.Standard.E2.1.Micro**, one launch call per interval (back-to-back calls trip OCI's rate limit), using the latest Ubuntu 26.04 Minimal image for each architecture. It finds the availability domains, your public subnet and the image IDs by itself. If an instance with the same name already exists, it does nothing, so it never creates a duplicate.
+## Setup
 
-## 1. One-time: create an OCI API key
-
-1. Console → profile icon (top right) → **My profile** → **API keys** → **Add API key** → *Generate API key pair*. Download the private key.
-2. Click **Add**. Oracle shows a config snippet. Copy it to `~/.oci/config` and set `key_file=` to the path of the private key you downloaded (`chmod 600` it).
-
-## 2. Run it
-
-Pick the binary for your machine (`darwin-arm64` for an M-series Mac, `linux-amd64` or `linux-arm64` for a server):
+1. Create an OCI API key: **Profile → API keys → Add API key**, and put the config snippet in `~/.oci/config`.
+2. Build and run:
 
 ```bash
-chmod +x oci-grabber-linux-amd64
-SSH_PUBLIC_KEY="ssh-ed25519 AAAA... you@host" ./oci-grabber-linux-amd64
+go build -o oci-grabber .
+./oci-grabber   # uses ~/.ssh/id_ed25519.pub by default
 ```
 
-On your Mac, it reads `~/.ssh/id_ed25519.pub` automatically, so you don't need `SSH_PUBLIC_KEY` there.
+Everything else (ADs, subnet, Ubuntu image) is auto-discovered. It won't create a duplicate if the instance name already exists.
 
-To keep it running on a server after you log out:
+Building on a Mac for a Linux server:
 
 ```bash
-SSH_PUBLIC_KEY="ssh-ed25519 AAAA..." nohup ./oci-grabber-linux-amd64 > grabber.log 2>&1 &
-tail -f grabber.log
+GOOS=linux GOARCH=amd64 go build -o oci-grabber .
 ```
 
-## Options (env vars)
+## Run on a server (systemd)
 
-| Var | Default | |
-|---|---|---|
-| `SHAPES` | `VM.Standard.A1.Flex,VM.Standard.E2.1.Micro` | Shapes to rotate through |
-| `OCPUS` / `MEMORY_GB` | `1` / `6` | A1 size (free limit is 4 / 24 total) |
-| `INTERVAL_SEC` | `60` | Wait between attempts (90 avoids most 429s); doubles automatically (up to 10 min) when rate-limited |
-| `INSTANCE_NAME` | `free-vps` | |
-| `UBUNTU_VERSION` | `26.04` | Or set `IMAGE_ID` directly |
-| `SUBNET_ID`, `COMPARTMENT_ID`, `AVAILABILITY_DOMAIN` | auto | Overrides |
-| `OCI_CONFIG_FILE`, `OCI_PROFILE` | `~/.oci/config`, `DEFAULT` | |
-| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | — | Optional ping when it succeeds |
+```ini
+# /etc/systemd/system/oci-grabber.service
+[Service]
+WorkingDirectory=/root/oci-grabber
+EnvironmentFile=/root/oci-grabber/.env
+ExecStart=/root/oci-grabber/oci-grabber
+Restart=on-failure
+RestartSec=60
 
-## Build from source
-
-```bash
-go build -trimpath -ldflags "-s -w" -o oci-grabber .
+[Install]
+WantedBy=multi-user.target
 ```
+
+`systemctl enable --now oci-grabber`, then `journalctl -u oci-grabber -f`. It exits cleanly once the instance is created, so it won't restart.
+
+> **Tip:** free-tier accounts rarely get A1 in busy regions. Upgrading to Pay As You Go (Always Free resources stay free) helps a lot.
+
+## Options
+
+| Env var | Default |
+|---|---|
+| `SHAPES` | `VM.Standard.A1.Flex,VM.Standard.E2.1.Micro` |
+| `OCPUS` / `MEMORY_GB` | `1` / `6` (free max: 4 / 24) |
+| `INTERVAL_SEC` | `60` (90 avoids most rate limits) |
+| `INSTANCE_NAME` | `free-vps` |
+| `SSH_PUBLIC_KEY` / `SSH_KEY_FILE` | `~/.ssh/id_ed25519.pub` |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | Ping on success |
+
+Overrides: `UBUNTU_VERSION`, `IMAGE_ID`, `SUBNET_ID`, `COMPARTMENT_ID`, `AVAILABILITY_DOMAIN`, `OCI_CONFIG_FILE`, `OCI_PROFILE`.
