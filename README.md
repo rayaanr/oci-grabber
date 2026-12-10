@@ -9,7 +9,9 @@ Keeps trying to launch an Oracle Cloud **Always Free** instance until capacity f
 
 ```bash
 go build -o oci-grabber .
-./oci-grabber   # uses ~/.ssh/id_ed25519.pub by default
+cp .env.example .env   # edit as needed
+set -a; . ./.env; set +a
+./oci-grabber
 ```
 
 Everything else (ADs, subnet, Ubuntu image) is auto-discovered. It won't create a duplicate if the instance name already exists.
