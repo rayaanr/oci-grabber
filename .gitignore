@@ -1,0 +1,5 @@
+dist/
+oci-grabber
+.env
+*.log
+.DS_Store
